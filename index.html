@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Write, replay, and trace handwriting on a classroom practice board for Wyoming Public Schools.">
+<meta name="theme-color" content="#28153d">
+<title>Wolf Pack Handwriting</title>
+<style>
+  :root {
+    color-scheme: light;
+    font-family: "Trebuchet MS", system-ui, sans-serif;
+    color: #281d32;
+    background: #f4f0f8;
+    --purple: #6537a0;
+    --deep-purple: #351b4e;
+    --border: #ded6e7;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0;
+  }
+  .masthead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6rem 1.5rem;
+    padding: .65rem clamp(.75rem, 2.2vw, 2rem);
+    background: #28153d;
+    color: white;
+    border-bottom: 3px solid #8d61bf;
+  }
+  .brand { display: flex; align-items: center; gap: .75rem; }
+  .mark {
+    display: grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    flex: none;
+    background: #4c2b69;
+    border: 1px solid #79579b;
+    border-radius: .78rem;
+    color: #e6d1ff;
+  }
+  .mark svg { width: 1.6rem; height: 1.6rem; }
+  h1 { margin: 0; font-size: clamp(1.15rem, 2.45vw, 1.58rem); line-height: 1.1; letter-spacing: -.025em; }
+  .school { display: block; margin-top: .25rem; font-size: .82rem; color: #e1cfee; }
+  .status { margin: 0; color: #f2e8fb; font-size: .93rem; }
+  .paper {
+    position: relative;
+    flex: 1 0 14rem;
+    min-width: 0;
+    background: #fff;
+    overflow: hidden;
+  }
+  .paper canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #ink { touch-action: none; cursor: crosshair; }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .65rem 1rem;
+    padding: .68rem clamp(.75rem, 2.2vw, 2rem);
+    padding-bottom: max(.68rem, env(safe-area-inset-bottom));
+    border-top: 1px solid #d5c4e1;
+    background: #f4f0f8;
+  }
+  .settings, .modes, .actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .45rem .65rem; }
+  .actions { margin-left: auto; }
+  label.field { display: grid; gap: .24rem; }
+  .field > span { font-size: .875rem; font-weight: 700; color: #4f3c60; }
+  button, select, input { font: inherit; }
+  button, select, .toggle {
+    height: 2.65rem;
+    border: 1px solid var(--border);
+    border-radius: .5rem;
+    background-color: #fff;
+    color: #342541;
+    font-size: .92rem;
+    font-weight: 700;
+  }
+  button { padding: 0 .85rem; cursor: pointer; }
+  select {
+    appearance: none;
+    padding: 0 1.8rem 0 .58rem;
+    cursor: pointer;
+  }
+  .select-wrap { position: relative; }
+  .select-wrap::after {
+    content: "";
+    position: absolute;
+    width: .42rem;
+    height: .42rem;
+    top: 44%;
+    right: .69rem;
+    border-right: 2px solid #624976;
+    border-bottom: 2px solid #624976;
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
+  .color-box {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    height: 2.65rem;
+    padding: 0 .55rem;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: .5rem;
+    font-size: .92rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  input[type="color"] {
+    cursor: pointer;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    width: 1.65rem;
+    height: 1.65rem;
+  }
+  input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+  input[type="color"]::-webkit-color-swatch { border: 1px solid #7f7188; border-radius: 50%; }
+  input[type="color"]::-moz-color-swatch { border: 1px solid #7f7188; border-radius: 50%; }
+  .toggle { display: inline-flex; gap: .43rem; align-items: center; padding: 0 .63rem; cursor: pointer; }
+  .toggle input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--purple); }
+  .toggle:has(:checked) { background: #ebdff7; border-color: #b090ca; color: var(--deep-purple); }
+  button:hover:enabled, select:hover, .color-box:hover, .toggle:hover { border-color: #9675ae; }
+  button:disabled { opacity: .48; cursor: default; }
+  #rewrite { background: var(--purple); color: white; border-color: var(--purple); min-width: 6.5rem; }
+  #rewrite:hover:enabled { background: #522a86; }
+  :focus-visible { outline: 3px solid #8a4bbf; outline-offset: 3px; }
+  @media (max-width: 740px) {
+    .masthead { flex-wrap: wrap; }
+    .status { flex-basis: 100%; min-height: 2.5em; }
+    .toolbar { gap: .5rem .75rem; }
+    .actions { margin-left: 0; }
+  }
+  @media (max-width: 475px) {
+    .toolbar, .masthead { padding-inline: .6rem; }
+    .settings { gap: .35rem .45rem; }
+    .status { font-size: .85rem; }
+  }
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="brand">
+    <span class="mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="currentColor">
+        <ellipse cx="6.6" cy="12" rx="3.1" ry="4.3" transform="rotate(-26 6.6 12)"/>
+        <ellipse cx="12.5" cy="7.4" rx="3.2" ry="4.4" transform="rotate(-11 12.5 7.4)"/>
+        <ellipse cx="19.8" cy="7.4" rx="3.2" ry="4.4" transform="rotate(11 19.8 7.4)"/>
+        <ellipse cx="25.8" cy="12" rx="3.1" ry="4.3" transform="rotate(26 25.8 12)"/>
+        <path d="M16 13c-3.5 0-5.4 3.6-8.2 6.5-3 3.2-1.5 7.8 2.6 7.8 2 0 3.8-1.3 5.6-1.3s3.6 1.3 5.6 1.3c4.1 0 5.6-4.6 2.6-7.8C21.4 16.6 19.5 13 16 13z"/>
+      </svg>
+    </span>
+    <div><h1>Wolf Pack Handwriting</h1><span class="school">Wyoming Public Schools</span></div>
+  </div>
+  <p id="status" class="status" role="status">Write a letter, then select Rewrite.</p>
+</header>
+<main class="paper" aria-label="Handwriting board">
+  <canvas id="guides" aria-hidden="true"></canvas>
+  <canvas id="ink" aria-label="Writing area">Use a browser with canvas support to write on the board.</canvas>
+</main>
+<footer class="toolbar" aria-label="Handwriting controls">
+  <div class="settings">
+    <label class="field"><span>Page lines</span><div class="select-wrap">
+      <select id="lines">
+        <option value="primary-wide">Primary wide</option>
+        <option value="primary-narrow">Primary narrow</option>
+        <option value="ruled-wide">Wide ruled</option>
+        <option value="ruled-narrow">Narrow ruled</option>
+        <option value="grid">Grid</option>
+        <option value="blank">Blank</option>
+      </select>
+    </div></label>
+    <label class="field"><span>Pen size</span><div class="select-wrap">
+      <select id="size">
+        <option value="2">Tiny</option>
+        <option value="4">Small</option>
+        <option value="7" selected>Medium</option>
+        <option value="12">Large</option>
+      </select>
+    </div></label>
+    <label class="field"><span>Pen type</span><div class="select-wrap">
+      <select id="pen">
+        <option value="pen">Pen</option>
+        <option value="pencil">Pencil</option>
+        <option value="quill">Quill</option>
+        <option value="none">No pointer</option>
+      </select>
+    </div></label>
+    <label class="field"><span>Pen color</span>
+      <span class="color-box"><input id="color" type="color" value="#361b53"><span aria-hidden="true">Ink</span></span>
+    </label>
+  </div>
+  <div class="modes">
+    <label class="toggle"><input id="loop" type="checkbox"> Loop mode</label>
+    <label class="toggle"><input id="trace" type="checkbox"> Trace mode</label>
+  </div>
+  <div class="actions">
+    <button id="clear" type="button" disabled>Clear board</button>
+    <button id="rewrite" type="button" disabled>Rewrite</button>
+  </div>
+</footer>
+<script>
+"use strict";
+
+const ink = document.querySelector("#ink");
+const guides = document.querySelector("#guides");
+const context = ink.getContext("2d");
+const rules = guides.getContext("2d");
+const lines = document.querySelector("#lines");
+const size = document.querySelector("#size");
+const pen = document.querySelector("#pen");
+const color = document.querySelector("#color");
+const loop = document.querySelector("#loop");
+const trace = document.querySelector("#trace");
+const clear = document.querySelector("#clear");
+const rewrite = document.querySelector("#rewrite");
+const status = document.querySelector("#status");
+
+const model = [];
+const practice = [];
+let active = null;
+let playback = null;
+let frame = 0;
+let width = 0;
+let height = 0;
+let density = 1;
+let scale = 1;
+let writingArea = null;
+
+function inform(message) {
+  if (status.textContent !== message) status.textContent = message;
+}
+
+function updateControls() {
+  trace.disabled = Boolean(active);
+  rewrite.disabled = !model.length || Boolean(active);
+  rewrite.textContent = playback ? "Stop" : "Rewrite";
+  clear.disabled = Boolean(active) || !(trace.checked ? practice.length : model.length);
+  clear.textContent = trace.checked ? "Clear tracing" : "Clear board";
+}
+
+function queueRender() {
+  if (!frame) frame = requestAnimationFrame(render);
+}
+
+function resize() {
+  const bounds = ink.getBoundingClientRect();
+  width = bounds.width;
+  height = bounds.height;
+  density = Math.min(window.devicePixelRatio || 1, 3);
+  scale = writingArea ? Math.min(1, width / writingArea.width, height / writingArea.height) : 1;
+  for (const canvas of [ink, guides]) {
+    canvas.width = Math.max(1, Math.round(width * density));
+    canvas.height = Math.max(1, Math.round(height * density));
+  }
+  drawRules();
+  queueRender();
+}
+
+function drawRules() {
+  rules.setTransform(density, 0, 0, density, 0, 0);
+  rules.clearRect(0, 0, width, height);
+  const style = lines.value;
+  if (style === "blank") return;
+
+  function horizontal(y, stroke, dashed = false) {
+    rules.strokeStyle = stroke;
+    rules.setLineDash(dashed ? [6, 6] : []);
+    rules.beginPath();
+    rules.moveTo(0, y);
+    rules.lineTo(width, y);
+    rules.stroke();
+  }
+
+  rules.lineWidth = 1;
+  if (style.startsWith("primary")) {
+    const wide = style === "primary-wide";
+    const band = (wide ? 113 : 77) * scale;
+    const interval = (wide ? 160 : 110) * scale;
+    for (let y = 15 * scale; y < height; y += interval) {
+      horizontal(y, "#b1a1c4");
+      horizontal(y + band / 2, "#b69bc9", true);
+      horizontal(y + band, "#8b74a9");
+    }
+    return;
+  }
+
+  const gap = (style === "ruled-wide" ? 56 : 32) * scale;
+  for (let y = gap; y < height; y += gap) horizontal(y, "#b1a1c4");
+  if (style !== "grid") return;
+  rules.strokeStyle = "#d0c4dc";
+  rules.beginPath();
+  for (let x = gap; x < width; x += gap) {
+    rules.moveTo(x, 0);
+    rules.lineTo(x, height);
+  }
+  rules.stroke();
+}
+
+function drawStroke(stroke, points, opacity = 1) {
+  if (!points.length) return;
+  const { type, weight, shade } = stroke;
+  const first = points[0];
+  context.strokeStyle = shade;
+  context.fillStyle = shade;
+  context.globalAlpha = opacity * (type === "pencil" ? .72 : 1);
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  const thickness = type === "pencil" ? weight * .72 : weight;
+
+  if (points.length === 1) {
+    context.beginPath();
+    context.arc(first.x, first.y, thickness / 2, 0, Math.PI * 2);
+    context.fill();
+  } else if (type === "quill") {
+    for (let i = 1; i < points.length; i++) {
+      const previous = points[i - 1];
+      const next = points[i];
+      const angle = Math.atan2(next.y - previous.y, next.x - previous.x);
+      context.lineWidth = weight * (.35 + .95 * Math.abs(Math.sin(angle - .6)));
+      context.beginPath();
+      context.moveTo(previous.x, previous.y);
+      context.lineTo(next.x, next.y);
+      context.stroke();
+    }
+  } else {
+    context.lineWidth = thickness;
+    context.beginPath();
+    context.moveTo(first.x, first.y);
+    for (const point of points) context.lineTo(point.x, point.y);
+    context.stroke();
+  }
+
+  context.globalAlpha = 1;
+}
+
+function drawTip(point, stroke) {
+  if (stroke.type === "none") return;
+  context.lineWidth = 1.5 / scale;
+  context.fillStyle = "#fff";
+  context.strokeStyle = stroke.shade;
+  context.beginPath();
+  context.arc(point.x, point.y, Math.max(stroke.weight / 2 + 2, 5 / scale), 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.fillStyle = stroke.shade;
+  context.beginPath();
+  context.arc(point.x, point.y, 1.6 / scale, 0, Math.PI * 2);
+  context.fill();
+}
+
+function drawPlayback(elapsed) {
+  let tip = null;
+  for (const step of playback.steps) {
+    if (elapsed < step.start) break;
+    const { stroke, points, times } = step;
+    const progress = elapsed - step.start;
+    if (progress >= times.at(-1)) {
+      drawStroke(stroke, points);
+      continue;
+    }
+
+    let i = 1;
+    while (i < times.length && times[i] <= progress) i++;
+    const from = points[i - 1];
+    const to = points[i];
+    const fraction = (progress - times[i - 1]) / (times[i] - times[i - 1]);
+    const point = { x: from.x + (to.x - from.x) * fraction, y: from.y + (to.y - from.y) * fraction };
+    drawStroke(stroke, [...points.slice(0, i), point]);
+    tip = { point, stroke };
+    break;
+  }
+  return tip;
+}
+
+function render(now) {
+  frame = 0;
+  if (!width || !height) return;
+  const factor = density * scale;
+  context.setTransform(factor, 0, 0, factor, 0, 0);
+  context.clearRect(0, 0, width / scale, height / scale);
+
+  let tip = null;
+  if (playback) {
+    playback.started ??= now;
+    if (now - playback.started >= playback.duration + (loop.checked ? 650 : 0)) {
+      if (loop.checked) playback.started = now;
+      else stopPlayback();
+    }
+  }
+
+  if (trace.checked || !playback) {
+    for (const stroke of model) drawStroke(stroke, stroke.points, trace.checked ? .23 : 1);
+  }
+  if (playback) {
+    tip = drawPlayback(now - playback.started);
+    queueRender();
+  }
+  if (trace.checked) {
+    for (const stroke of practice) drawStroke(stroke, stroke.points);
+  }
+  if (active) drawStroke(active.stroke, active.stroke.points);
+  if (tip) drawTip(tip.point, tip.stroke);
+}
+
+function startPlayback() {
+  if (!model.length || active) return;
+  let duration = 0;
+  let previousEnd = null;
+  const steps = model.map(stroke => {
+    const points = stroke.points;
+    const firstTime = points[0].time;
+    const lastTime = points.at(-1).time;
+    if (previousEnd !== null) duration += Math.max(120, Math.min(390, firstTime - previousEnd));
+    const start = duration;
+    const strokeDuration = Math.min(4000, Math.max(320, lastTime - firstTime));
+    const span = lastTime - firstTime;
+    const times = points.map((point, i) => {
+      if (points.length === 1) return 0;
+      const evenlySpaced = i / (points.length - 1);
+      const recorded = span > 0 ? (point.time - firstTime) / span : evenlySpaced;
+      return strokeDuration * (.9 * recorded + .1 * evenlySpaced);
+    });
+    duration += points.length === 1 ? 175 : strokeDuration;
+    previousEnd = lastTime;
+    return { stroke, points, times, start };
+  });
+  playback = { steps, duration: duration + 180, started: null };
+  inform(loop.checked ? "Replaying in a loop. Select Stop to finish." : "Watch the letter come to life, stroke by stroke.");
+  updateControls();
+  queueRender();
+}
+
+function stopPlayback() {
+  if (!playback) return;
+  playback = null;
+  inform(trace.checked ? "Trace over the faded strokes." : "Select Rewrite to watch it again.");
+  updateControls();
+  queueRender();
+}
+
+function addPoint(stroke, event, bounds) {
+  const x = Math.max(0, Math.min(bounds.width, event.clientX - bounds.left)) / scale;
+  const y = Math.max(0, Math.min(bounds.height, event.clientY - bounds.top)) / scale;
+  const previous = stroke.points.at(-1);
+  if (previous && Math.hypot(x - previous.x, y - previous.y) < .25 / scale) return;
+  stroke.points.push({ x, y, time: Math.max(event.timeStamp, previous?.time ?? 0) });
+}
+
+ink.addEventListener("pointerdown", event => {
+  if (active || !event.isPrimary || event.button !== 0) return;
+  event.preventDefault();
+  stopPlayback();
+  const bounds = ink.getBoundingClientRect();
+  writingArea ??= { width, height };
+  // Grow the recorded area when more canvas is visible after a resize.
+  writingArea.width = Math.max(writingArea.width, width / scale);
+  writingArea.height = Math.max(writingArea.height, height / scale);
+  const stroke = { type: pen.value, weight: Number(size.value) / scale, shade: color.value, points: [] };
+  active = { id: event.pointerId, stroke };
+  addPoint(stroke, event, bounds);
+  ink.setPointerCapture(event.pointerId);
+  updateControls();
+  queueRender();
+});
+
+ink.addEventListener("pointermove", event => {
+  if (event.pointerId !== active?.id) return;
+  const bounds = ink.getBoundingClientRect();
+  const events = event.getCoalescedEvents?.();
+  for (const sample of events?.length ? events : [event]) addPoint(active.stroke, sample, bounds);
+  queueRender();
+});
+
+function finishStroke(event) {
+  if (event.pointerId !== active?.id) return;
+  if (event.type === "pointerup") addPoint(active.stroke, event, ink.getBoundingClientRect());
+  if (trace.checked) {
+    practice.push(active.stroke);
+    inform("Select Clear tracing to practice again.");
+  } else {
+    practice.length = 0;
+    model.push(active.stroke);
+    inform("Select Rewrite to replay your strokes.");
+  }
+  active = null;
+  updateControls();
+  queueRender();
+}
+
+for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) ink.addEventListener(name, finishStroke);
+
+rewrite.addEventListener("click", () => playback ? stopPlayback() : startPlayback());
+loop.addEventListener("change", () => {
+  if (playback) inform(loop.checked ? "Replaying in a loop. Select Stop to finish." : "Finishing the current replay.");
+  else if (model.length) inform(loop.checked ? "Select Rewrite to start looping." : "Select Rewrite to replay once.");
+});
+trace.addEventListener("change", () => {
+  if (trace.checked && !model.length) {
+    trace.checked = false;
+    inform("Write a sample first, then turn on Trace mode.");
+    return;
+  }
+  stopPlayback();
+  inform(trace.checked ? "Trace over the faded strokes." : "Add to your writing or select Rewrite.");
+  updateControls();
+  queueRender();
+});
+clear.addEventListener("click", () => {
+  stopPlayback();
+  practice.length = 0;
+  if (trace.checked) {
+    inform("Trace over the faded strokes.");
+  } else {
+    model.length = 0;
+    writingArea = null;
+    inform("Write a letter, then select Rewrite.");
+    resize();
+  }
+  updateControls();
+  queueRender();
+});
+lines.addEventListener("change", drawRules);
+new ResizeObserver(resize).observe(ink);
+window.addEventListener("resize", resize);
+resize();
+</script>
+</body>
+</html>
